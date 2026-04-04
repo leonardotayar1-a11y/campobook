@@ -1,601 +1,310 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createClient, User, Session } from "@supabase/supabase-js";
 
-const STYLE = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&family=Teko:wght@500;600&display=swap');
+const supabase = createClient(
+  "https://qgpowwaeevqjxhhdnkjg.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFncG93d2FlZXZxanhoaGRua2pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUxNTQ3MjEsImV4cCI6MjA5MDczMDcyMX0.RWsv00cWU2uuB3J56Y6zLLP-z0dNe_8E53E7y-WI8nA"
+);
 
-  :root {
-    --bg: #080c0a;
-    --surface: #0f1712;
-    --surface2: #162019;
-    --border: #1e2e22;
-    --green: #2dff6e;
-    --green-dim: #1a9940;
-    --gold: #f5c842;
-    --red: #ff4d4d;
-    --draw: #7a8fa0;
-    --text: #e8f0ea;
-    --text-muted: #6b8070;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
-  .app { display: flex; flex-direction: column; min-height: 100vh; }
-
-  .header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 18px 32px; border-bottom: 1px solid var(--border);
-    background: linear-gradient(180deg, #0c140e 0%, transparent 100%);
-    position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px);
-  }
-  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 2px; color: var(--green); display: flex; align-items: center; gap: 10px; }
-  .logo span { color: var(--text); }
-  .add-btn {
-    background: var(--green); color: #080c0a; border: none; cursor: pointer;
-    font-family: 'Teko', sans-serif; font-size: 16px; font-weight: 600;
-    padding: 9px 20px; border-radius: 8px; letter-spacing: 0.5px; transition: all 0.2s;
-  }
-  .add-btn:hover { background: #52ff8a; transform: translateY(-1px); }
-
-  .hero {
-    padding: 40px 32px 32px;
-    background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(45,255,110,0.07) 0%, transparent 70%);
-  }
-  .hero-title { font-family: 'Bebas Neue', sans-serif; font-size: 13px; letter-spacing: 3px; color: var(--text-muted); margin-bottom: 6px; }
-  .hero-name { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 1px; line-height: 1; margin-bottom: 28px; }
-  .hero-name span { color: var(--green); }
-
-  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .stat-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px 20px; position: relative; overflow: hidden; transition: border-color 0.2s;
-  }
-  .stat-card:hover { border-color: var(--green-dim); }
-  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--green), transparent); opacity: 0.4; }
-  .stat-card.gold::before { background: linear-gradient(90deg, var(--gold), transparent); }
-  .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 38px; line-height: 1; color: var(--green); }
-  .stat-card.gold .stat-value { color: var(--gold); }
-  .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-weight: 500; }
-  .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-  .main { padding: 0 32px 60px; flex: 1; }
-  .section { margin-bottom: 40px; }
-
-  .tab-bar { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
-  .tab {
-    font-family: 'Teko', sans-serif; font-size: 17px; font-weight: 600;
-    padding: 10px 20px; cursor: pointer; background: none; border: none;
-    color: var(--text-muted); border-bottom: 2px solid transparent;
-    margin-bottom: -1px; transition: all 0.2s; letter-spacing: 0.3px;
-  }
-  .tab:hover { color: var(--text); }
-  .tab.active { color: var(--green); border-bottom-color: var(--green); }
-
-  .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-  .insight-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-  .insight-title { font-size: 12px; color: var(--text-muted); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 14px; }
-
-  .bar-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .bar-label { font-size: 13px; color: var(--text); min-width: 80px; }
-  .bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 4px; background: var(--green); transition: width 0.6s ease; }
-  .bar-fill.gold { background: var(--gold); }
-  .bar-count { font-size: 13px; color: var(--text-muted); min-width: 24px; text-align: right; }
-
-  .result-row { display: flex; gap: 8px; margin-top: 4px; }
-  .result-pill { flex: 1; padding: 10px 6px; border-radius: 8px; text-align: center; font-family: 'Teko', sans-serif; }
-  .result-pill .rp-num { font-size: 26px; font-weight: 600; line-height: 1; }
-  .result-pill .rp-label { font-size: 11px; margin-top: 2px; opacity: 0.7; }
-  .result-pill.win { background: rgba(45,255,110,0.1); color: var(--green); }
-  .result-pill.draw { background: rgba(122,143,160,0.15); color: var(--draw); }
-  .result-pill.loss { background: rgba(255,77,77,0.1); color: var(--red); }
-
-  .scorer-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .scorer-rank { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--text-muted); min-width: 24px; }
-  .scorer-rank.top { color: var(--gold); }
-  .scorer-name { flex: 1; font-size: 14px; font-weight: 500; }
-  .scorer-goals { font-family: 'Teko', sans-serif; font-size: 18px; color: var(--green); font-weight: 600; }
-
-  .games-filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .filter-chip {
-    background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
-    font-size: 13px; font-weight: 500; padding: 6px 14px; border-radius: 20px;
-    cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif;
-  }
-  .filter-chip:hover { border-color: var(--green-dim); color: var(--text); }
-  .filter-chip.active { border-color: var(--green); color: var(--green); background: rgba(45,255,110,0.08); }
-
-  .games-list { display: flex; flex-direction: column; gap: 10px; }
-  .game-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 20px; display: grid; grid-template-columns: auto 1fr auto;
-    gap: 16px; align-items: center; transition: border-color 0.2s, transform 0.2s; cursor: pointer;
-  }
-  .game-card:hover { border-color: var(--green-dim); transform: translateX(2px); }
-  .game-result-badge { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Bebas Neue', sans-serif; font-size: 14px; flex-shrink: 0; }
-  .game-result-badge.W { background: rgba(45,255,110,0.15); color: var(--green); }
-  .game-result-badge.D { background: rgba(122,143,160,0.15); color: var(--draw); }
-  .game-result-badge.L { background: rgba(255,77,77,0.12); color: var(--red); }
-  .game-info { min-width: 0; }
-  .game-matchup { font-size: 15px; font-weight: 600; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .game-meta { display: flex; gap: 10px; flex-wrap: wrap; }
-  .game-meta-tag { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
-  .game-score { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--text); text-align: right; flex-shrink: 0; }
-  .game-scorers { font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 2px; }
-
-  .stadiums-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .stadium-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: border-color 0.2s; }
-  .stadium-card:hover { border-color: var(--green-dim); }
-  .stadium-name { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
-  .stadium-count { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--green); line-height: 1; }
-  .stadium-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-  .modal-overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
-    display: flex; align-items: center; justify-content: center;
-    z-index: 200; padding: 20px; backdrop-filter: blur(4px);
-  }
-  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
-  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; margin-bottom: 24px; color: var(--green); }
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .form-group { display: flex; flex-direction: column; gap: 6px; }
-  .form-group.full { grid-column: 1 / -1; }
-  .form-label { font-size: 12px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
-  .form-input, .form-select {
-    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
-    font-family: 'DM Sans', sans-serif; font-size: 14px; padding: 10px 14px;
-    border-radius: 8px; outline: none; transition: border-color 0.2s; width: 100%;
-  }
-  .form-input:focus, .form-select:focus { border-color: var(--green); }
-  .form-select option { background: #0f1712; }
-  .scorers-input { display: flex; flex-direction: column; gap: 8px; }
-  .scorer-row { display: flex; gap: 8px; align-items: center; }
-  .scorer-row .form-input { flex: 1; }
-  .rm-btn { background: none; border: 1px solid var(--border); color: var(--text-muted); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 16px; flex-shrink: 0; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
-  .rm-btn:hover { border-color: var(--red); color: var(--red); }
-  .add-scorer-btn { background: none; border: 1px dashed var(--border); color: var(--text-muted); font-size: 13px; padding: 8px; border-radius: 8px; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
-  .add-scorer-btn:hover { border-color: var(--green); color: var(--green); }
-  .modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
-  .btn-cancel { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 10px 20px; border-radius: 8px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 14px; transition: all 0.2s; }
-  .btn-cancel:hover { border-color: var(--text-muted); color: var(--text); }
-  .btn-save { background: var(--green); color: #080c0a; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-family: 'Teko', sans-serif; font-size: 16px; font-weight: 600; transition: all 0.2s; }
-  .btn-save:hover { background: #52ff8a; }
-
-  .progress-track { background: var(--surface2); border-radius: 100px; height: 6px; margin-top: 12px; overflow: hidden; }
-  .progress-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--green-dim), var(--green)); transition: width 1s ease; }
-
-  .empty { text-align: center; padding: 60px 20px; border: 1px dashed var(--border); border-radius: 16px; }
-  .empty-icon { font-size: 48px; margin-bottom: 16px; }
-  .empty-title { font-family: 'Teko', sans-serif; font-size: 22px; margin-bottom: 8px; }
-  .empty-text { font-size: 14px; color: var(--text-muted); }
-
-  .ad-slot { background: var(--surface); border: 1px dashed #1e3a28; border-radius: 10px; padding: 16px; text-align: center; font-size: 11px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin: 24px 0; min-height: 90px; display: flex; align-items: center; justify-content: center; }
-
-  .login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(45,255,110,0.08) 0%, transparent 70%); padding: 20px; }
-  .login-logo { font-family: 'Bebas Neue', sans-serif; font-size: 56px; letter-spacing: 3px; color: var(--green); margin-bottom: 6px; line-height: 1; }
-  .login-logo span { color: var(--text); }
-  .login-tagline { font-size: 16px; color: var(--text-muted); margin-bottom: 48px; text-align: center; }
-  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 40px; width: 100%; max-width: 400px; text-align: center; }
-  .login-card h2 { font-family: 'Teko', sans-serif; font-size: 24px; margin-bottom: 8px; }
-  .login-card p { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
-  .google-btn { width: 100%; background: #fff; color: #1a1a1a; border: none; padding: 14px 20px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
-  .google-btn:hover { background: #f0f0f0; transform: translateY(-1px); }
-  .login-features { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; text-align: left; }
-  .login-feature { display: flex; gap: 10px; font-size: 13px; color: var(--text-muted); align-items: flex-start; }
-  .login-feature span { color: var(--green); font-size: 16px; flex-shrink: 0; }
-
-  @media (max-width: 600px) {
-    .header { padding: 14px 16px; }
-    .hero, .main { padding-left: 16px; padding-right: 16px; }
-    .form-grid { grid-template-columns: 1fr; }
-    .form-group.full { grid-column: 1; }
-    .stats-row { grid-template-columns: 1fr 1fr; }
-  }
-`;
-
-// ─── TYPES ──────────────────────────────────────────────────────────────────
 interface Game {
-  id: number;
-  homeTeam: string;
-  awayTeam: string;
-  homeScore: number;
-  awayScore: number;
-  myTeam: "home" | "away";
-  result: "W" | "D" | "L";
-  date: string;
-  dayOfWeek: string;
-  stadium: string;
-  competition: string;
-  scorers: string[];
-  notes: string;
+  id: string; user_id: string; home_team: string; away_team: string;
+  home_score: number; away_score: number; my_team: string;
+  result: "W"|"D"|"L"; date: string; day_of_week: string;
+  stadium: string; competition: string; scorers: string[]; notes: string;
 }
-
 interface FormState {
-  homeTeam: string;
-  awayTeam: string;
-  homeScore: string;
-  awayScore: string;
-  myTeam: "home" | "away";
-  date: string;
-  dayOfWeek: string;
-  stadium: string;
-  competition: string;
-  scorers: string[];
-  notes: string;
+  homeTeam: string; awayTeam: string; homeScore: string; awayScore: string;
+  myTeam: "home"|"away"; date: string; dayOfWeek: string;
+  stadium: string; competition: string; scorers: string[]; notes: string;
 }
 
-// ─── SAMPLE DATA ────────────────────────────────────────────────────────────
-const SAMPLE_GAMES: Game[] = [
-  { id: 1, homeTeam: "Flamengo", awayTeam: "Fluminense", homeScore: 3, awayScore: 1, myTeam: "home", result: "W", date: "2024-11-10", dayOfWeek: "Dom", stadium: "Maracanã", competition: "Brasileirão", scorers: ["Gabigol", "Pedro", "Arrascaeta"], notes: "Clássico épico!" },
-  { id: 2, homeTeam: "Flamengo", awayTeam: "Palmeiras", homeScore: 1, awayScore: 1, myTeam: "home", result: "D", date: "2024-09-22", dayOfWeek: "Dom", stadium: "Maracanã", competition: "Brasileirão", scorers: ["Pedro"], notes: "" },
-  { id: 3, homeTeam: "Botafogo", awayTeam: "Flamengo", homeScore: 2, awayScore: 0, myTeam: "away", result: "L", date: "2024-08-14", dayOfWeek: "Qua", stadium: "Nilton Santos", competition: "Copa do Brasil", scorers: [], notes: "" },
-  { id: 4, homeTeam: "Flamengo", awayTeam: "Athletico PR", homeScore: 4, awayScore: 0, myTeam: "home", result: "W", date: "2024-07-07", dayOfWeek: "Dom", stadium: "Maracanã", competition: "Brasileirão", scorers: ["Gabigol", "Gabigol", "Pedro", "Everton Cebolinha"], notes: "" },
-  { id: 5, homeTeam: "Flamengo", awayTeam: "Boca Juniors", homeScore: 2, awayScore: 1, myTeam: "home", result: "W", date: "2024-05-30", dayOfWeek: "Qui", stadium: "Maracanã", competition: "Libertadores", scorers: ["Arrascaeta", "Pedro"], notes: "Libertadores! Inesquecível" },
-];
+const DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
+const COMPETITIONS = ["Brasileirão","Copa do Brasil","Libertadores","Copa América","Champions League","Liga Europa","Amistoso","Outro"];
 
-const DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-const COMPETITIONS = ["Brasileirão", "Copa do Brasil", "Libertadores", "Copa América", "Champions League", "Liga Europa", "Amistoso", "Outro"];
+const S: Record<string,React.CSSProperties> = {
+  bg:{minHeight:"100vh",background:"#080c0a",color:"#e8f0ea",fontFamily:"'DM Sans',sans-serif"},
+  header:{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 32px",borderBottom:"1px solid #1e2e22",position:"sticky",top:0,zIndex:100,backdropFilter:"blur(12px)",background:"rgba(8,12,10,0.9)"},
+  logo:{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,letterSpacing:2,color:"#2dff6e"},
+  headerRight:{display:"flex",alignItems:"center",gap:12},
+  addBtn:{background:"#2dff6e",color:"#080c0a",border:"none",cursor:"pointer",fontWeight:700,padding:"9px 20px",borderRadius:8,fontSize:15},
+  outBtn:{background:"none",border:"1px solid #1e2e22",color:"#6b8070",padding:"8px 14px",borderRadius:8,cursor:"pointer",fontSize:13},
+  hero:{padding:"40px 32px 32px",background:"radial-gradient(ellipse 80% 60% at 50% -10%, rgba(45,255,110,0.07) 0%, transparent 70%)"},
+  heroLabel:{fontFamily:"'Bebas Neue',sans-serif",fontSize:13,letterSpacing:3,color:"#6b8070",marginBottom:6},
+  heroName:{fontFamily:"'Bebas Neue',sans-serif",fontSize:42,lineHeight:1,marginBottom:28},
+  statsRow:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12},
+  statCard:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:12,padding:"18px 20px"},
+  statVal:{fontFamily:"'Bebas Neue',sans-serif",fontSize:38,lineHeight:1,color:"#2dff6e"},
+  statValGold:{fontFamily:"'Bebas Neue',sans-serif",fontSize:38,lineHeight:1,color:"#f5c842"},
+  statLabel:{fontSize:12,color:"#6b8070",marginTop:4},
+  main:{padding:"0 32px 60px"},
+  tabBar:{display:"flex",gap:4,marginBottom:24,borderBottom:"1px solid #1e2e22"},
+  tab:{fontWeight:700,padding:"10px 20px",cursor:"pointer",background:"none",border:"none",color:"#6b8070",borderBottom:"2px solid transparent",marginBottom:-1,fontSize:15},
+  tabActive:{fontWeight:700,padding:"10px 20px",cursor:"pointer",background:"none",border:"none",color:"#2dff6e",borderBottom:"2px solid #2dff6e",marginBottom:-1,fontSize:15},
+  grid:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:16},
+  card:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:12,padding:20},
+  cardTitle:{fontSize:12,color:"#6b8070",fontWeight:600,letterSpacing:1,textTransform:"uppercase" as const,marginBottom:14},
+  resultRow:{display:"flex",gap:8,marginTop:4},
+  pill:(c:string)=>({flex:1,padding:"10px 6px",borderRadius:8,textAlign:"center" as const,background:c==="W"?"rgba(45,255,110,0.1)":c==="D"?"rgba(122,143,160,0.15)":"rgba(255,77,77,0.1)",color:c==="W"?"#2dff6e":c==="D"?"#7a8fa0":"#ff4d4d"}),
+  pillNum:{fontSize:26,fontWeight:700,lineHeight:1},
+  pillLabel:{fontSize:11,marginTop:2,opacity:0.7},
+  progress:{background:"#162019",borderRadius:100,height:6,marginTop:12,overflow:"hidden"},
+  progressFill:(p:number)=>({height:"100%",borderRadius:100,background:"linear-gradient(90deg,#1a9940,#2dff6e)",width:`${p}%`}),
+  gameCard:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:12,padding:"16px 20px",display:"grid",gridTemplateColumns:"auto 1fr auto",gap:16,alignItems:"center",marginBottom:10},
+  badge:(r:string)=>({width:36,height:36,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:14,background:r==="W"?"rgba(45,255,110,0.15)":r==="D"?"rgba(122,143,160,0.15)":"rgba(255,77,77,0.12)",color:r==="W"?"#2dff6e":r==="D"?"#7a8fa0":"#ff4d4d"}),
+  stGrid:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(200px,1fr))",gap:12},
+  stCard:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:12,padding:16},
+  overlay:{position:"fixed" as const,inset:0,background:"rgba(0,0,0,0.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:20},
+  modal:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:16,padding:28,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto" as const},
+  inp:{background:"#162019",border:"1px solid #1e2e22",color:"#e8f0ea",padding:"10px 14px",borderRadius:8,outline:"none",fontSize:14,width:"100%"},
+  lbl:{fontSize:12,color:"#6b8070",fontWeight:600,textTransform:"uppercase" as const,marginBottom:6,display:"block"},
+  empty:{textAlign:"center" as const,padding:"60px 20px",border:"1px dashed #1e2e22",borderRadius:16},
+  loading:{display:"flex",alignItems:"center",justifyContent:"center",minHeight:"100vh",fontFamily:"'Bebas Neue',sans-serif",fontSize:24,color:"#2dff6e",letterSpacing:2},
+  loginScreen:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column" as const,background:"radial-gradient(ellipse 60% 50% at 50% 0%,rgba(45,255,110,0.08) 0%,transparent 70%)",padding:20},
+  loginCard:{background:"#0f1712",border:"1px solid #1e2e22",borderRadius:20,padding:40,width:"100%",maxWidth:400,textAlign:"center" as const},
+  gBtn:{width:"100%",background:"#fff",color:"#1a1a1a",border:"none",padding:"14px 20px",borderRadius:10,fontSize:15,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10},
+  ad:{background:"#0f1712",border:"1px dashed #1e3a28",borderRadius:10,padding:16,textAlign:"center" as const,fontSize:11,color:"#6b8070",letterSpacing:1,textTransform:"uppercase" as const,margin:"24px 0",minHeight:90,display:"flex",alignItems:"center",justifyContent:"center"},
+};
 
-// ─── HELPERS ────────────────────────────────────────────────────────────────
-function getStats(games: Game[]) {
-  if (!games.length) return null;
-  const wins = games.filter(g => g.result === "W").length;
-  const draws = games.filter(g => g.result === "D").length;
-  const losses = games.filter(g => g.result === "L").length;
-  const aproveitamento = Math.round(((wins * 3 + draws) / (games.length * 3)) * 100);
-
-  const scorerCount: Record<string, number> = {};
-  games.forEach(g => g.scorers.forEach(s => { scorerCount[s] = (scorerCount[s] || 0) + 1; }));
-  const topScorers = Object.entries(scorerCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-  const stadiumCount: Record<string, number> = {};
-  games.forEach(g => { stadiumCount[g.stadium] = (stadiumCount[g.stadium] || 0) + 1; });
-  const topStadiums = Object.entries(stadiumCount).sort((a, b) => b[1] - a[1]);
-
-  const dayCount: Record<string, number> = {};
-  games.forEach(g => { dayCount[g.dayOfWeek] = (dayCount[g.dayOfWeek] || 0) + 1; });
-  const topDays = Object.entries(dayCount).sort((a, b) => b[1] - a[1]);
-
-  const compCount: Record<string, number> = {};
-  games.forEach(g => { compCount[g.competition] = (compCount[g.competition] || 0) + 1; });
-  const topComps = Object.entries(compCount).sort((a, b) => b[1] - a[1]);
-
-  const totalGoals = games.reduce((a, g) => a + g.homeScore + g.awayScore, 0);
-
-  return { wins, draws, losses, aproveitamento, topScorers, topStadiums, topDays, topComps, totalGoals };
-}
-
-// ─── SUB COMPONENTS ─────────────────────────────────────────────────────────
-function BarChart({ data, color = "" }: { data: [string, number][]; color?: string }) {
-  const max = Math.max(...data.map(d => d[1]));
-  return (
-    <div>
-      {data.map(([label, count]) => (
-        <div className="bar-item" key={label}>
-          <div className="bar-label">{label}</div>
-          <div className="bar-track">
-            <div className={`bar-fill ${color}`} style={{ width: `${(count / max) * 100}%` }} />
+function Modal({user,onSave,onClose}:{user:User;onSave:(g:Game)=>void;onClose:()=>void}) {
+  const [form,setForm]=useState<FormState>({homeTeam:"",awayTeam:"",homeScore:"",awayScore:"",myTeam:"home",date:"",dayOfWeek:"Domingo",stadium:"",competition:"Brasileirão",scorers:[""],notes:""});
+  const [saving,setSaving]=useState(false);
+  const set=<K extends keyof FormState>(k:K,v:FormState[K])=>setForm(f=>({...f,[k]:v}));
+  const result:(()=>"W"|"D"|"L"|null)=()=>{
+    const h=parseInt(form.homeScore),a=parseInt(form.awayScore);
+    if(isNaN(h)||isNaN(a))return null;
+    const my=form.myTeam==="home"?h:a,opp=form.myTeam==="home"?a:h;
+    return my>opp?"W":my===opp?"D":"L";
+  };
+  const r=result();
+  const save=async()=>{
+    if(!form.homeTeam||!form.awayTeam||!form.homeScore||!form.awayScore||!form.date||!form.stadium||!r)return;
+    setSaving(true);
+    const{data,error}=await supabase.from("games").insert({user_id:user.id,home_team:form.homeTeam,away_team:form.awayTeam,home_score:parseInt(form.homeScore),away_score:parseInt(form.awayScore),my_team:form.myTeam,result:r,date:form.date,day_of_week:form.dayOfWeek,stadium:form.stadium,competition:form.competition,scorers:form.scorers.filter(Boolean),notes:form.notes}).select().single();
+    setSaving(false);
+    if(!error&&data){onSave(data);onClose();}
+  };
+  return(
+    <div style={S.overlay} onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div style={S.modal}>
+        <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,color:"#2dff6e",marginBottom:24}}>⚽ Registrar Jogo</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
+          <div><label style={S.lbl}>Time da Casa</label><input style={S.inp} placeholder="Ex: Cruzeiro" value={form.homeTeam} onChange={e=>set("homeTeam",e.target.value)}/></div>
+          <div><label style={S.lbl}>Time Visitante</label><input style={S.inp} placeholder="Ex: Atlético" value={form.awayTeam} onChange={e=>set("awayTeam",e.target.value)}/></div>
+          <div><label style={S.lbl}>Placar Casa</label><input type="number" style={S.inp} placeholder="0" value={form.homeScore} onChange={e=>set("homeScore",e.target.value)}/></div>
+          <div><label style={S.lbl}>Placar Visitante</label><input type="number" style={S.inp} placeholder="0" value={form.awayScore} onChange={e=>set("awayScore",e.target.value)}/></div>
+          <div><label style={S.lbl}>Meu time</label><select style={S.inp} value={form.myTeam} onChange={e=>set("myTeam",e.target.value as any)}><option value="home">Em casa</option><option value="away">Fora</option></select></div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",paddingTop:20}}>{r&&<span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,color:r==="W"?"#2dff6e":r==="D"?"#7a8fa0":"#ff4d4d"}}>{r==="W"?"✓ Vitória":r==="D"?"= Empate":"✗ Derrota"}</span>}</div>
+          <div><label style={S.lbl}>Data</label><input type="date" style={S.inp} value={form.date} onChange={e=>set("date",e.target.value)}/></div>
+          <div><label style={S.lbl}>Dia</label><select style={S.inp} value={form.dayOfWeek} onChange={e=>set("dayOfWeek",e.target.value)}>{DAYS.map(d=><option key={d}>{d}</option>)}</select></div>
+          <div style={{gridColumn:"1/-1"}}><label style={S.lbl}>Estádio</label><input style={S.inp} placeholder="Ex: Mineirão" value={form.stadium} onChange={e=>set("stadium",e.target.value)}/></div>
+          <div style={{gridColumn:"1/-1"}}><label style={S.lbl}>Campeonato</label><select style={S.inp} value={form.competition} onChange={e=>set("competition",e.target.value)}>{COMPETITIONS.map(c=><option key={c}>{c}</option>)}</select></div>
+          <div style={{gridColumn:"1/-1"}}>
+            <label style={S.lbl}>Goleadores</label>
+            {form.scorers.map((s,i)=>(
+              <div key={i} style={{display:"flex",gap:8,marginBottom:8}}>
+                <input style={{...S.inp,flex:1}} placeholder={`Jogador ${i+1}`} value={s} onChange={e=>{const a=[...form.scorers];a[i]=e.target.value;set("scorers",a);}}/>
+                {form.scorers.length>1&&<button onClick={()=>set("scorers",form.scorers.filter((_,j)=>j!==i))} style={{background:"none",border:"1px solid #1e2e22",color:"#6b8070",width:32,borderRadius:6,cursor:"pointer"}}>×</button>}
+              </div>
+            ))}
+            <button onClick={()=>set("scorers",[...form.scorers,""])} style={{background:"none",border:"1px dashed #1e2e22",color:"#6b8070",padding:8,borderRadius:8,cursor:"pointer",width:"100%",fontSize:13}}>+ Adicionar goleador</button>
           </div>
-          <div className="bar-count">{count}</div>
+          <div style={{gridColumn:"1/-1"}}><label style={S.lbl}>Anotações</label><input style={S.inp} placeholder="Algo especial?" value={form.notes} onChange={e=>set("notes",e.target.value)}/></div>
         </div>
-      ))}
+        <div style={{display:"flex",gap:10,marginTop:24,justifyContent:"flex-end"}}>
+          <button onClick={onClose} style={{background:"none",border:"1px solid #1e2e22",color:"#6b8070",padding:"10px 20px",borderRadius:8,cursor:"pointer"}}>Cancelar</button>
+          <button onClick={save} disabled={saving} style={{background:"#2dff6e",color:"#080c0a",border:"none",padding:"10px 24px",borderRadius:8,cursor:"pointer",fontWeight:700,opacity:saving?0.5:1}}>{saving?"Salvando...":"Salvar Jogo"}</button>
+        </div>
+      </div>
     </div>
   );
 }
 
-function AddGameModal({ onSave, onClose }: { onSave: (g: Game) => void; onClose: () => void }) {
-  const [form, setForm] = useState<FormState>({
-    homeTeam: "", awayTeam: "", homeScore: "", awayScore: "",
-    myTeam: "home", date: "", dayOfWeek: "Domingo",
-    stadium: "", competition: "Brasileirão", scorers: [""], notes: ""
-  });
+export default function App() {
+  const [session,setSession]=useState<Session|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [games,setGames]=useState<Game[]>([]);
+  const [showModal,setShowModal]=useState(false);
+  const [tab,setTab]=useState("dashboard");
+  const [filter,setFilter]=useState("todos");
+  const [signingIn,setSigningIn]=useState(false);
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm(f => ({ ...f, [k]: v }));
+  useEffect(()=>{
+    supabase.auth.getSession().then(({data:{session}})=>{setSession(session);setLoading(false);});
+    const{data:{subscription}}=supabase.auth.onAuthStateChange((_,session)=>{setSession(session);setLoading(false);});
+    return()=>subscription.unsubscribe();
+  },[]);
 
-  const result: "W" | "D" | "L" | null = (() => {
-    const h = parseInt(form.homeScore), a = parseInt(form.awayScore);
-    if (isNaN(h) || isNaN(a)) return null;
-    const myGoals = form.myTeam === "home" ? h : a;
-    const oppGoals = form.myTeam === "home" ? a : h;
-    if (myGoals > oppGoals) return "W";
-    if (myGoals === oppGoals) return "D";
-    return "L";
-  })();
+  useEffect(()=>{if(session?.user)loadGames();},[session]);
 
-  const save = () => {
-    if (!form.homeTeam || !form.awayTeam || form.homeScore === "" || form.awayScore === "" || !form.date || !form.stadium || !result) return;
-    onSave({
-      ...form,
-      id: Date.now(),
-      homeScore: parseInt(form.homeScore),
-      awayScore: parseInt(form.awayScore),
-      result,
-      scorers: form.scorers.filter(Boolean)
-    });
-    onClose();
+  const loadGames=async()=>{
+    const{data}=await supabase.from("games").select("*").order("date",{ascending:false});
+    setGames(data||[]);
   };
 
-  return (
-    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <div className="modal-title">⚽ Registrar Jogo</div>
-        <div className="form-grid">
-          <div className="form-group">
-            <label className="form-label">Time da Casa</label>
-            <input className="form-input" placeholder="Ex: Cruzeiro" value={form.homeTeam} onChange={e => set("homeTeam", e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Time Visitante</label>
-            <input className="form-input" placeholder="Ex: Atlético" value={form.awayTeam} onChange={e => set("awayTeam", e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Placar (Casa)</label>
-            <input className="form-input" type="number" min="0" placeholder="0" value={form.homeScore} onChange={e => set("homeScore", e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Placar (Visitante)</label>
-            <input className="form-input" type="number" min="0" placeholder="0" value={form.awayScore} onChange={e => set("awayScore", e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Meu time estava</label>
-            <select className="form-select" value={form.myTeam} onChange={e => set("myTeam", e.target.value as "home" | "away")}>
-              <option value="home">Jogando em casa</option>
-              <option value="away">Jogando fora</option>
-            </select>
-          </div>
-          <div className="form-group" style={{ alignItems: "center", justifyContent: "flex-end", paddingTop: 20 }}>
-            {result && (
-              <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
-                <span style={{ color: "var(--text-muted)" }}>Resultado:</span>
-                <span style={{ fontFamily: "'Bebas Neue'", fontSize: 22, color: result === "W" ? "var(--green)" : result === "D" ? "var(--draw)" : "var(--red)" }}>
-                  {result === "W" ? "✓ Vitória" : result === "D" ? "= Empate" : "✗ Derrota"}
-                </span>
-              </div>
-            )}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Data</label>
-            <input className="form-input" type="date" value={form.date} onChange={e => set("date", e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Dia da Semana</label>
-            <select className="form-select" value={form.dayOfWeek} onChange={e => set("dayOfWeek", e.target.value)}>
-              {DAYS.map(d => <option key={d}>{d}</option>)}
-            </select>
-          </div>
-          <div className="form-group full">
-            <label className="form-label">Estádio</label>
-            <input className="form-input" placeholder="Ex: Mineirão" value={form.stadium} onChange={e => set("stadium", e.target.value)} />
-          </div>
-          <div className="form-group full">
-            <label className="form-label">Campeonato</label>
-            <select className="form-select" value={form.competition} onChange={e => set("competition", e.target.value)}>
-              {COMPETITIONS.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="form-group full">
-            <label className="form-label">Goleadores (do seu time)</label>
-            <div className="scorers-input">
-              {form.scorers.map((s, i) => (
-                <div className="scorer-row" key={i}>
-                  <input className="form-input" placeholder={`Jogador ${i + 1}`} value={s}
-                    onChange={e => { const arr = [...form.scorers]; arr[i] = e.target.value; set("scorers", arr); }} />
-                  {form.scorers.length > 1 && (
-                    <button className="rm-btn" onClick={() => set("scorers", form.scorers.filter((_, j) => j !== i))}>×</button>
-                  )}
-                </div>
-              ))}
-              <button className="add-scorer-btn" onClick={() => set("scorers", [...form.scorers, ""])}>+ Adicionar goleador</button>
-            </div>
-          </div>
-          <div className="form-group full">
-            <label className="form-label">Anotações pessoais</label>
-            <input className="form-input" placeholder="Algo especial nesse jogo?" value={form.notes} onChange={e => set("notes", e.target.value)} />
-          </div>
-        </div>
-        <div className="modal-actions">
-          <button className="btn-cancel" onClick={onClose}>Cancelar</button>
-          <button className="btn-save" onClick={save}>Salvar Jogo</button>
+  const signIn=async()=>{
+    setSigningIn(true);
+    await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin}});
+  };
+
+  const signOut=async()=>{await supabase.auth.signOut();setGames([]);};
+
+  if(loading)return<div style={S.loading}>⚽ Carregando...</div>;
+
+  if(!session)return(
+    <div style={S.loginScreen}>
+      <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:56,letterSpacing:3,color:"#2dff6e",marginBottom:6}}>⚽ CAMPO<span style={{color:"#e8f0ea"}}>BOOK</span></div>
+      <div style={{fontSize:16,color:"#6b8070",marginBottom:48}}>Registre cada jogo que você viveu nas arquibancadas</div>
+      <div style={S.loginCard}>
+        <h2 style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:24,marginBottom:8}}>Bem-vindo</h2>
+        <p style={{fontSize:14,color:"#6b8070",marginBottom:28}}>Faça login para acessar seu diário</p>
+        <button style={S.gBtn} onClick={signIn} disabled={signingIn}>
+          <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          {signingIn?"Redirecionando...":"Continuar com Google"}
+        </button>
+        <div style={{display:"flex",flexDirection:"column",gap:10,marginTop:28,textAlign:"left"}}>
+          {[["📊","Estatísticas automáticas dos seus jogos"],["🏟️","Histórico completo de estádios visitados"],["⚽","Ranking dos artilheiros que você presenciou"],["☁️","Dados salvos na nuvem"]].map(([icon,text])=>(
+            <div key={text} style={{display:"flex",gap:10,fontSize:13,color:"#6b8070"}}><span style={{color:"#2dff6e"}}>{icon}</span>{text}</div>
+          ))}
         </div>
       </div>
     </div>
   );
+
+  const user=session.user;
+  const firstName=user.user_metadata?.full_name?.split(" ")[0]||user.email?.split("@")[0]||"Torcedor";
+  const stats=getStats(games);
+  const filtered=games.filter(g=>filter==="todos"?true:filter==="vitórias"?g.result==="W":filter==="empates"?g.result==="D":g.result==="L");
+
+  return(
+    <div style={S.bg}>
+      <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+      <header style={S.header}>
+        <div style={S.logo}>⚽ CAMPO<span style={{color:"#e8f0ea"}}>BOOK</span></div>
+        <div style={S.headerRight}>
+          <span style={{fontSize:13,color:"#6b8070"}}>👤 {firstName}</span>
+          <button style={S.addBtn} onClick={()=>setShowModal(true)}>＋ Registrar Jogo</button>
+          <button style={S.outBtn} onClick={signOut}>Sair</button>
+        </div>
+      </header>
+
+      <div style={S.hero}>
+        <div style={S.heroLabel}>SEU HISTÓRICO NAS ARQUIBANCADAS</div>
+        <div style={S.heroName}>Olá, <span style={{color:"#2dff6e"}}>{firstName}</span> 👋</div>
+        {stats?(
+          <div style={S.statsRow}>
+            <div style={S.statCard}><div style={S.statVal}>{games.length}</div><div style={S.statLabel}>Jogos ao vivo</div></div>
+            <div style={S.statCard}><div style={S.statValGold}>{stats.aproveitamento}%</div><div style={S.statLabel}>{stats.wins}V {stats.draws}E {stats.losses}D</div></div>
+            <div style={S.statCard}><div style={S.statVal}>{stats.totalGoals}</div><div style={S.statLabel}>Gols presenciados</div></div>
+            <div style={S.statCard}><div style={S.statVal}>{stats.topStadiums.length}</div><div style={S.statLabel}>Estádios visitados</div></div>
+            <div style={S.statCard}><div style={S.statValGold}>{stats.topScorers[0]?.[0]?.split(" ").pop()??"—"}</div><div style={S.statLabel}>Top artilheiro visto</div></div>
+          </div>
+        ):<div style={{color:"#6b8070",fontSize:14}}>Registre seu primeiro jogo para ver as estatísticas! ⚽</div>}
+      </div>
+
+      <div style={S.main}>
+        <div style={S.tabBar}>
+          {[["dashboard","📊 Dashboard"],["jogos","🗓 Meus Jogos"],["estadios","🏟 Estádios"]].map(([id,label])=>(
+            <button key={id} style={tab===id?S.tabActive:S.tab} onClick={()=>setTab(id)}>{label}</button>
+          ))}
+        </div>
+
+        {tab==="dashboard"&&(<>
+          <div style={S.ad}>📢 Espaço para Google AdSense</div>
+          {stats?(
+            <div style={S.grid}>
+              <div style={S.card}>
+                <div style={S.cardTitle}>Resultados</div>
+                <div style={S.resultRow}>
+                  <div style={S.pill("W")}><div style={S.pillNum}>{stats.wins}</div><div style={S.pillLabel}>Vitórias</div></div>
+                  <div style={S.pill("D")}><div style={S.pillNum}>{stats.draws}</div><div style={S.pillLabel}>Empates</div></div>
+                  <div style={S.pill("L")}><div style={S.pillNum}>{stats.losses}</div><div style={S.pillLabel}>Derrotas</div></div>
+                </div>
+                <div style={S.progress}><div style={S.progressFill(stats.aproveitamento)}/></div>
+                <div style={{fontSize:12,color:"#6b8070",marginTop:6}}>{stats.aproveitamento}% aproveitamento</div>
+              </div>
+              <div style={S.card}>
+                <div style={S.cardTitle}>🗓 Dias com mais jogos</div>
+                <BarChart data={stats.topDays}/>
+              </div>
+              <div style={S.card}>
+                <div style={S.cardTitle}>⚽ Maiores artilheiros vistos</div>
+                {stats.topScorers.map(([name,goals],i)=>(
+                  <div key={name} style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:18,color:i===0?"#f5c842":"#6b8070",minWidth:24}}>{i+1}</div>
+                    <div style={{flex:1,fontSize:14}}>{name}</div>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:18,color:"#2dff6e"}}>{goals} gols</div>
+                  </div>
+                ))}
+              </div>
+              <div style={S.card}>
+                <div style={S.cardTitle}>🏆 Por campeonato</div>
+                <BarChart data={stats.topComps} color="gold"/>
+              </div>
+            </div>
+          ):<div style={S.empty}><div style={{fontSize:48,marginBottom:16}}>📊</div><div style={{fontSize:22,marginBottom:8}}>Nenhuma estatística ainda</div><div style={{fontSize:14,color:"#6b8070"}}>Registre seu primeiro jogo!</div></div>}
+        </>)}
+
+        {tab==="jogos"&&(
+          <div>
+            <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap" as const}}>
+              {["todos","vitórias","empates","derrotas"].map(f=>(
+                <button key={f} onClick={()=>setFilter(f)} style={{background:filter===f?"rgba(45,255,110,0.08)":"#0f1712",border:filter===f?"1px solid #2dff6e":"1px solid #1e2e22",color:filter===f?"#2dff6e":"#6b8070",padding:"6px 14px",borderRadius:20,cursor:"pointer",fontSize:13}}>
+                  {f.charAt(0).toUpperCase()+f.slice(1)}
+                </button>
+              ))}
+            </div>
+            {filtered.length===0
+              ?<div style={S.empty}><div style={{fontSize:48,marginBottom:16}}>🏟️</div><div style={{fontSize:22,marginBottom:8}}>Nenhum jogo encontrado</div><div style={{fontSize:14,color:"#6b8070"}}>Registre seu primeiro jogo!</div></div>
+              :filtered.map(g=>(
+                <div key={g.id} style={S.gameCard}>
+                  <div style={S.badge(g.result)}>{g.result}</div>
+                  <div>
+                    <div style={{fontSize:15,fontWeight:600,marginBottom:4}}>{g.home_team} vs {g.away_team}</div>
+                    <div style={{display:"flex",gap:10,flexWrap:"wrap" as const}}>
+                      <span style={{fontSize:12,color:"#6b8070"}}>🏟 {g.stadium}</span>
+                      <span style={{fontSize:12,color:"#6b8070"}}>📅 {g.date} · {g.day_of_week}</span>
+                      <span style={{fontSize:12,color:"#6b8070"}}>🏆 {g.competition}</span>
+                      {g.notes&&<span style={{fontSize:12,color:"#f5c842"}}>★ {g.notes}</span>}
+                    </div>
+                  </div>
+                  <div style={{textAlign:"right" as const}}>
+                    <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:26}}>{g.home_score}–{g.away_score}</div>
+                    {g.scorers.length>0&&<div style={{fontSize:11,color:"#6b8070"}}>⚽ {g.scorers.join(", ")}</div>}
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        )}
+
+        {tab==="estadios"&&(
+          stats
+            ?<div style={S.stGrid}>{stats.topStadiums.map(([name,count])=>(
+                <div key={name} style={S.stCard}>
+                  <div style={{fontWeight:600,fontSize:14,marginBottom:8}}>🏟 {name}</div>
+                  <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:32,color:"#2dff6e",lineHeight:1}}>{count}</div>
+                  <div style={{fontSize:11,color:"#6b8070",marginTop:2}}>{count===1?"visita":"visitas"}</div>
+                </div>
+              ))}</div>
+            :<div style={S.empty}><div style={{fontSize:48,marginBottom:16}}>🏟️</div><div style={{fontSize:22,marginBottom:8}}>Nenhum estádio ainda</div><div style={{fontSize:14,color:"#6b8070"}}>Registre jogos para ver aqui!</div></div>
+        )}
+      </div>
+      {showModal&&<Modal user={user} onSave={g=>setGames(gs=>[g,...gs])} onClose={()=>setShowModal(false)}/>}
+    </div>
+  );
 }
 
-// ─── MAIN APP ────────────────────────────────────────────────────────────────
-export default function App() {
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [games, setGames] = useState<Game[]>(SAMPLE_GAMES);
-  const [showModal, setShowModal] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [filter, setFilter] = useState("todos");
-
-  const stats = getStats(games);
-
-  const filteredGames = games
-    .filter(g => {
-      if (filter === "todos") return true;
-      if (filter === "vitórias") return g.result === "W";
-      if (filter === "empates") return g.result === "D";
-      if (filter === "derrotas") return g.result === "L";
-      return true;
-    })
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  if (!loggedIn) return (
-    <>
-      <style>{STYLE}</style>
-      <div className="login-screen">
-        <div className="login-logo">⚽ CAMPO<span>BOOK</span></div>
-        <div className="login-tagline">Registre cada jogo que você viveu nas arquibancadas</div>
-        <div className="login-card">
-          <h2>Bem-vindo</h2>
-          <p>Faça login para acessar seu diário de estádios</p>
-          <button className="google-btn" onClick={() => setLoggedIn(true)}>
-            <svg width="20" height="20" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            Continuar com Google
-          </button>
-          <div className="login-features">
-            <div className="login-feature"><span>📊</span> Estatísticas automáticas dos seus jogos</div>
-            <div className="login-feature"><span>🏟️</span> Histórico completo de estádios visitados</div>
-            <div className="login-feature"><span>⚽</span> Ranking dos artilheiros que você presenciou</div>
-            <div className="login-feature"><span>☁️</span> Dados salvos na nuvem, acesse de qualquer lugar</div>
-          </div>
+function BarChart({data,color=""}:{data:[string,number][];color?:string}){
+  const max=Math.max(...data.map(d=>d[1]));
+  return(
+    <div>{data.map(([label,count])=>(
+      <div key={label} style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+        <div style={{fontSize:13,minWidth:80,color:"#e8f0ea"}}>{label}</div>
+        <div style={{flex:1,height:8,background:"#162019",borderRadius:4,overflow:"hidden"}}>
+          <div style={{height:"100%",borderRadius:4,background:color==="gold"?"#f5c842":"#2dff6e",width:`${(count/max)*100}%`}}/>
         </div>
+        <div style={{fontSize:13,color:"#6b8070",minWidth:24,textAlign:"right"}}>{count}</div>
       </div>
-    </>
-  );
-
-  return (
-    <>
-      <style>{STYLE}</style>
-      <div className="app">
-        <header className="header">
-          <div className="logo">⚽ CAMPO<span>BOOK</span></div>
-          <button className="add-btn" onClick={() => setShowModal(true)}>＋ Registrar Jogo</button>
-        </header>
-
-        <div className="hero">
-          <div className="hero-title">SEU HISTÓRICO NAS ARQUIBANCADAS</div>
-          <div className="hero-name">Olá, <span>Torcedor</span> 👋</div>
-          {stats && (
-            <div className="stats-row">
-              <div className="stat-card">
-                <div className="stat-value">{games.length}</div>
-                <div className="stat-label">Jogos ao vivo</div>
-                <div className="stat-sub">na vida toda</div>
-              </div>
-              <div className="stat-card gold">
-                <div className="stat-value">{stats.aproveitamento}%</div>
-                <div className="stat-label">Aproveitamento</div>
-                <div className="stat-sub">{stats.wins}V {stats.draws}E {stats.losses}D</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value">{stats.totalGoals}</div>
-                <div className="stat-label">Gols presenciados</div>
-                <div className="stat-sub">média {(stats.totalGoals / games.length).toFixed(1)}/jogo</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-value">{stats.topStadiums.length}</div>
-                <div className="stat-label">Estádios visitados</div>
-                <div className="stat-sub">favorito: {stats.topStadiums[0]?.[0]}</div>
-              </div>
-              <div className="stat-card gold">
-                <div className="stat-value">{stats.topScorers[0]?.[0]?.split(" ").pop() ?? "—"}</div>
-                <div className="stat-label">Top goleador visto</div>
-                <div className="stat-sub">{stats.topScorers[0]?.[1] ?? 0} gols presenciados</div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="main">
-          <div className="tab-bar">
-            <button className={`tab ${activeTab === "dashboard" ? "active" : ""}`} onClick={() => setActiveTab("dashboard")}>📊 Dashboard</button>
-            <button className={`tab ${activeTab === "jogos" ? "active" : ""}`} onClick={() => setActiveTab("jogos")}>🗓 Meus Jogos</button>
-            <button className={`tab ${activeTab === "estadios" ? "active" : ""}`} onClick={() => setActiveTab("estadios")}>🏟 Estádios</button>
-          </div>
-
-          {activeTab === "dashboard" && stats && (
-            <>
-              <div className="ad-slot">📢 Espaço reservado para Google AdSense</div>
-              <div className="insights-grid">
-                <div className="insight-card">
-                  <div className="insight-title">Resultados</div>
-                  <div className="result-row">
-                    <div className="result-pill win"><div className="rp-num">{stats.wins}</div><div className="rp-label">Vitórias</div></div>
-                    <div className="result-pill draw"><div className="rp-num">{stats.draws}</div><div className="rp-label">Empates</div></div>
-                    <div className="result-pill loss"><div className="rp-num">{stats.losses}</div><div className="rp-label">Derrotas</div></div>
-                  </div>
-                  <div className="progress-track">
-                    <div className="progress-fill" style={{ width: `${stats.aproveitamento}%` }} />
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>{stats.aproveitamento}% de aproveitamento</div>
-                </div>
-                <div className="insight-card">
-                  <div className="insight-title">🗓 Dias com mais jogos</div>
-                  <BarChart data={stats.topDays} />
-                </div>
-                <div className="insight-card">
-                  <div className="insight-title">⚽ Maiores artilheiros vistos</div>
-                  {stats.topScorers.map(([name, goals], i) => (
-                    <div className="scorer-item" key={name}>
-                      <div className={`scorer-rank ${i === 0 ? "top" : ""}`}>{i + 1}</div>
-                      <div className="scorer-name">{name}</div>
-                      <div className="scorer-goals">{goals} gols</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="insight-card">
-                  <div className="insight-title">🏆 Por campeonato</div>
-                  <BarChart data={stats.topComps} color="gold" />
-                </div>
-              </div>
-            </>
-          )}
-
-          {activeTab === "jogos" && (
-            <div className="section">
-              <div className="games-filters">
-                {["todos", "vitórias", "empates", "derrotas"].map(f => (
-                  <button key={f} className={`filter-chip ${filter === f ? "active" : ""}`} onClick={() => setFilter(f)}>
-                    {f.charAt(0).toUpperCase() + f.slice(1)}
-                  </button>
-                ))}
-              </div>
-              {filteredGames.length === 0 ? (
-                <div className="empty">
-                  <div className="empty-icon">🏟️</div>
-                  <div className="empty-title">Nenhum jogo encontrado</div>
-                  <div className="empty-text">Registre seu primeiro jogo clicando em "Registrar Jogo"</div>
-                </div>
-              ) : (
-                <div className="games-list">
-                  {filteredGames.map(g => (
-                    <div className="game-card" key={g.id}>
-                      <div className={`game-result-badge ${g.result}`}>{g.result}</div>
-                      <div className="game-info">
-                        <div className="game-matchup">{g.homeTeam} vs {g.awayTeam}</div>
-                        <div className="game-meta">
-                          <span className="game-meta-tag">🏟 {g.stadium}</span>
-                          <span className="game-meta-tag">📅 {g.date} · {g.dayOfWeek}</span>
-                          <span className="game-meta-tag">🏆 {g.competition}</span>
-                          {g.notes && <span className="game-meta-tag" style={{ color: "var(--gold)" }}>★ {g.notes}</span>}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="game-score">{g.homeScore}–{g.awayScore}</div>
-                        {g.scorers.length > 0 && <div className="game-scorers">⚽ {g.scorers.join(", ")}</div>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === "estadios" && stats && (
-            <div className="section">
-              <div style={{ marginBottom: 16, color: "var(--text-muted)", fontSize: 14 }}>{stats.topStadiums.length} estádios visitados</div>
-              <div className="stadiums-grid">
-                {stats.topStadiums.map(([name, count]) => (
-                  <div className="stadium-card" key={name}>
-                    <div className="stadium-name">🏟 {name}</div>
-                    <div className="stadium-count">{count}</div>
-                    <div className="stadium-label">{count === 1 ? "visita" : "visitas"}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {showModal && <AddGameModal onSave={g => setGames(gs => [g, ...gs])} onClose={() => setShowModal(false)} />}
-    </>
+    ))}</div>
   );
 }
