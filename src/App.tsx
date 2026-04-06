@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { createClient, User, Session } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
+import type { User, Session } from "@supabase/supabase-js";
 
 const supabase = createClient(
   "https://qgpowwaeevqjxhhdnkjg.supabase.co",
@@ -138,7 +139,7 @@ export default function App() {
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{setSession(session);setLoading(false);});
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((_,session)=>{setSession(session);setLoading(false);});
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event: unknown,session: Session|null)=>{setSession(session);setLoading(false);});
     return ()=>subscription.unsubscribe();
   },[]);
 
@@ -187,7 +188,6 @@ export default function App() {
   return (
     <div style={{minHeight:"100vh",background:"#080c0a",color:"#e8f0ea",fontFamily:"'DM Sans',sans-serif"}}>
       <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet"/>
-
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 32px",borderBottom:"1px solid #1e2e22",position:"sticky",top:0,zIndex:100,background:"rgba(8,12,10,0.95)"}}>
         <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,letterSpacing:2,color:"#2dff6e"}}>⚽ CAMPO<span style={{color:"#e8f0ea"}}>BOOK</span></div>
         <div style={{display:"flex",alignItems:"center",gap:12}}>
@@ -221,9 +221,7 @@ export default function App() {
       <div style={{padding:"0 32px 60px"}}>
         <div style={{display:"flex",gap:4,marginBottom:24,borderBottom:"1px solid #1e2e22"}}>
           {[["dashboard","📊 Dashboard"],["jogos","🗓 Meus Jogos"],["estadios","🏟 Estádios"]].map(([id,label])=>(
-            <button key={id} onClick={()=>setTab(id)} style={{fontWeight:700,padding:"10px 20px",cursor:"pointer",background:"none",border:"none",borderBottom:tab===id?"2px solid #2dff6e":"2px solid transparent",marginBottom:-1,fontSize:15,color:tab===id?"#2dff6e":"#6b8070"}}>
-              {label}
-            </button>
+            <button key={id} onClick={()=>setTab(id)} style={{fontWeight:700,padding:"10px 20px",cursor:"pointer",background:"none",border:"none",borderBottom:tab===id?"2px solid #2dff6e":"2px solid transparent",marginBottom:-1,fontSize:15,color:tab===id?"#2dff6e":"#6b8070"}}>{label}</button>
           ))}
         </div>
 
